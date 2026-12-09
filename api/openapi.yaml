@@ -1,0 +1,244 @@
+openapi: 3.0.3
+info:
+  title: KantorMobile API
+  version: 1.0.0-m1
+  description: |
+    Kontrakt usługi sieciowej mobilnego systemu wymiany walut (projekt M1).
+    Wszystkie operacje zmieniające salda wymagają nagłówka Idempotency-Key.
+    Kursy pochodzą z API NBP (tabela C — kupno/sprzedaż, tabela A — kursy średnie).
+servers:
+  - url: https://localhost:8000/api/v1
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      summary: Rejestracja użytkownika (tworzy portfel 10 000 PLN)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '201': { description: Utworzono konto, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /auth/login:
+    post:
+      summary: Logowanie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200': { description: Tokeny, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/refresh:
+    post:
+      summary: Odświeżenie tokenu dostępu
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties: { refresh: { type: string } }
+      responses:
+        '200': { description: Nowe tokeny, content: { application/json: { schema: { $ref: '#/components/schemas/Tokens' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /rates:
+    get:
+      summary: Aktualna tabela kursów kupna/sprzedaży (NBP tabela C)
+      responses:
+        '200': { description: Tabela kursów, content: { application/json: { schema: { $ref: '#/components/schemas/RateTable' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /rates/{code}/history:
+    get:
+      summary: Historia kursu średniego waluty (NBP tabela A)
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string, pattern: '^[A-Z]{3}$', example: EUR } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 93, default: 30 } }
+      responses:
+        '200':
+          description: Notowania
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string }
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        effectiveDate: { type: string, format: date }
+                        mid: { type: string, example: '4.2700' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /wallet:
+    get:
+      summary: Salda portfela zalogowanego użytkownika
+      responses:
+        '200':
+          description: Salda
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+                  serverTime: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /transactions:
+    get:
+      summary: Historia transakcji użytkownika (od najnowszej)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: Lista transakcji
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+                  next: { type: string, nullable: true }
+    post:
+      summary: Kupno lub sprzedaż waluty (idempotentne dzięki Idempotency-Key)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TradeRequest' }
+      responses:
+        '201':
+          description: Transakcja wykonana (pierwsze wykonanie)
+          content: { application/json: { schema: { $ref: '#/components/schemas/TradeResult' } } }
+        '200':
+          description: Powtórzenie z tym samym kluczem — zwrócony zapisany wynik, stan bez zmian
+          headers:
+            Idempotent-Replayed: { schema: { type: string, enum: ['true'] } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/TradeResult' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409':
+          description: RATE_CHANGED (nowa tabela NBP) albo IN_PROGRESS (to samo żądanie w trakcie)
+          headers:
+            Retry-After: { schema: { type: integer } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /transactions/by-key/{key}:
+    get:
+      summary: Autorytatywny wynik operacji o danym kluczu idempotencji
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Operacja istnieje, content: { application/json: { schema: { $ref: '#/components/schemas/TradeResult' } } } }
+        '404': { description: Serwer nie zna operacji — żądanie nie dotarło lub nic nie zmieniło }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID v4 generowany raz na jedną intencję użytkownika; identyczny przy każdym ponowieniu.
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Błąd
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+    Tokens:
+      type: object
+      properties:
+        access: { type: string }
+        refresh: { type: string }
+    Rate:
+      type: object
+      properties:
+        code: { type: string, example: EUR }
+        currency: { type: string, example: euro }
+        bid: { type: string, example: '4.2266', description: kurs kupna NBP — po nim użytkownik sprzedaje }
+        ask: { type: string, example: '4.3120', description: kurs sprzedaży NBP — po nim użytkownik kupuje }
+    RateTable:
+      type: object
+      properties:
+        tableNo: { type: string, example: 238/C/NBP/2026 }
+        effectiveDate: { type: string, format: date }
+        fetchedAt: { type: string, format: date-time }
+        sourceStale: { type: boolean, description: true gdy NBP nie odpowiedziało i zwrócono ostatnią kopię }
+        rates: { type: array, items: { $ref: '#/components/schemas/Rate' } }
+    Balance:
+      type: object
+      properties:
+        currency: { type: string, example: PLN }
+        amount: { type: string, example: '9568.80' }
+        version: { type: integer, description: znacznik wersji salda }
+    TradeRequest:
+      type: object
+      required: [side, currency, amount, rateTableNo]
+      properties:
+        side: { type: string, enum: [BUY, SELL] }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        amount: { type: string, pattern: '^\d+(\.\d{1,2})?$', example: '100.00' }
+        rateTableNo: { type: string, description: 'tabela, którą użytkownik widział przy potwierdzeniu' }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        side: { type: string, enum: [BUY, SELL] }
+        currency: { type: string }
+        amount: { type: string }
+        rate: { type: string }
+        plnAmount: { type: string }
+        rateTableNo: { type: string }
+        status: { type: string, enum: [COMPLETED, REJECTED] }
+        idempotencyKey: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+    TradeResult:
+      type: object
+      properties:
+        transaction: { $ref: '#/components/schemas/Transaction' }
+        balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, EMAIL_TAKEN, INSUFFICIENT_FUNDS,
+                 RATE_CHANGED, RATE_STALE, IN_PROGRESS, IDEMPOTENCY_KEY_MISSING, IDEMPOTENCY_KEY_REUSED, INTERNAL]
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
