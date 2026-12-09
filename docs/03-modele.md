@@ -11,7 +11,8 @@ Aktorzy: **Użytkownik** (aktor główny) i **API NBP** (system zewnętrzny, dos
 
 | Przypadek użycia | Wymagania | Komponent odpowiedzialny |
 |---|---|---|
-| UC1 Rejestracja | FR-01, FR-03 | `AuthView`, `User`, `Wallet` |
+| UC1 Rejestracja | FR-01 | `AuthView`, `User`, `Wallet` |
+| UC11 Zasilenie konta symulowanym przelewem | FR-03, NFR-01 | `WalletView.deposit`, `TradeService.deposit` |
 | UC2 Logowanie / wylogowanie | FR-02, FR-11, NFR-08 | `AuthService` (mobile), `AuthView` |
 | UC3 Przeglądanie kursów | FR-04, NFR-04, NFR-05 | `RatesRepository`, `RatesView`, `RateService`, `NbpClient` |
 | UC4 Historia kursu waluty | FR-05 | `RatesRepository`, `NbpClient` |
@@ -75,7 +76,7 @@ Aplikacja mobilna jedynie *dowiaduje się* o wyniku. Dopóki go nie zna, operacj
 
 ## 8. Opis jednego pełnego przepływu — „Kupno 100 EUR z utratą odpowiedzi”
 
-1. Użytkownik (saldo 10 000 PLN) wybiera EUR, wpisuje 100. Aplikacja pokazuje wycenę z tabeli `238/C/NBP/2026`:
+1. Użytkownik (saldo 10 000 PLN po wcześniejszym zasileniu konta) wybiera EUR, wpisuje 100. Aplikacja pokazuje wycenę z tabeli `238/C/NBP/2026`:
    100 × 4,3120 = 431,20 PLN.
 2. Użytkownik potwierdza. Aplikacja tworzy klucz `7f3c…`, zapisuje operację `SENDING` i wysyła `POST /transactions`.
 3. Serwer: token poprawny → klucz nowy → blokada wiersza salda → 431,20 ≤ 10 000 → zmiana sald → zapis transakcji

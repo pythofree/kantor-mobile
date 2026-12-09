@@ -8,14 +8,14 @@ Każde wymaganie ma kryterium weryfikacji (test), które zostanie użyte w M3/M4
 |---|---|---|
 | FR-01 | Użytkownik może się zarejestrować e-mailem i hasłem (min. 8 znaków). | `POST /auth/register` z poprawnymi danymi → `201`; ponownie ten sam e-mail → `409`. |
 | FR-02 | Użytkownik może się zalogować i otrzymuje token dostępu i token odświeżania. | Poprawne dane → `200` z `access` i `refresh`; złe hasło → `401`. |
-| FR-03 | Nowy użytkownik otrzymuje portfel startowy 10 000 PLN (środki wirtualne). | Po rejestracji `GET /wallet` zwraca saldo PLN = 10000.00, inne waluty = 0. |
+| FR-03 | Użytkownik zasila konto w PLN **symulowanym przelewem wirtualnym** (1–100 000 PLN na operację, z `Idempotency-Key`). Nowe konto ma saldo 0. | `POST /wallet/deposits` 500 PLN → saldo +500, transakcja `DEPOSIT` w historii; ponowienie z tym samym kluczem → bez zmian. |
 | FR-04 | Użytkownik widzi aktualne kursy kupna/sprzedaży z NBP (tabela C) z datą publikacji. | `GET /rates` zwraca listę walut, `bid`, `ask`, `effectiveDate`; wartości zgodne z NBP dla tej daty. |
-| FR-05 | Użytkownik widzi historię kursu wybranej waluty (ostatnie 30 notowań). | `GET /rates/EUR/history?days=30` zwraca ≤ 30 notowań posortowanych po dacie. |
+| FR-05 | Użytkownik widzi **kursy archiwalne** wybranej waluty (tabela A, do 93 dni wstecz) jako listę i wykres. | `GET /rates/EUR/history?days=30` zwraca notowania zgodne z NBP, posortowane po dacie. |
 | FR-06 | Użytkownik widzi salda swojego portfela we wszystkich walutach. | `GET /wallet` zwraca salda wyłącznie zalogowanego użytkownika. |
 | FR-07 | Użytkownik może kupić walutę za PLN po kursie sprzedaży NBP (`ask`). | Kupno 100 EUR: saldo EUR +100, saldo PLN − 100 × ask (zaokr. do 0,01). |
 | FR-08 | Użytkownik może sprzedać walutę za PLN po kursie kupna NBP (`bid`). | Sprzedaż 50 EUR: saldo EUR −50, saldo PLN + 50 × bid. |
 | FR-09 | System odrzuca operację przy niewystarczającym saldzie. | Kupno za kwotę > saldo PLN → `422 INSUFFICIENT_FUNDS`, salda bez zmian. |
-| FR-10 | Użytkownik widzi historię swoich transakcji (data, typ, waluta, kwota, kurs, status). | `GET /transactions` zwraca transakcje tylko tego użytkownika, od najnowszej. |
+| FR-10 | Użytkownik widzi historię swoich transakcji: rodzaj operacji, waluta źródłowa i docelowa, kwoty, zastosowany kurs, data i czas. | `GET /transactions` zwraca transakcje tylko tego użytkownika; zmiana kursów NBP nie zmienia zapisanych transakcji. |
 | FR-11 | Użytkownik może się wylogować; aplikacja usuwa token i dane z cache. | Po wylogowaniu cache pusty, żądania bez tokenu → `401`. |
 
 ## 2. Wymagania niefunkcjonalne

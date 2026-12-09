@@ -9,7 +9,7 @@
 | `users` | `id` (UUID) | — | `email` UNIQUE, hasło jako hash (Argon2/PBKDF2) |
 | `wallets` | `id` (UUID) | `user_id → users.id` | `user_id` UNIQUE (1 portfel na użytkownika) |
 | `balances` | (`wallet_id`, `currency`) | `wallet_id → wallets.id` | `amount NUMERIC(18,2) CHECK (amount >= 0)`; `version` — znacznik wersji (*version stamp*) zwiększany przy każdej zmianie |
-| `transactions` | `id` (UUID) | `user_id → users.id`, `rate_table_no → rate_tables.table_no` | `amount > 0`; `side IN ('BUY','SELL')`; UNIQUE (`user_id`, `idempotency_key`) |
+| `transactions` | `id` (UUID) | `user_id → users.id`, `rate_table_no → rate_tables.table_no` | `type IN ('BUY','SELL','DEPOSIT')`; `source_currency`, `target_currency`; `source_amount`, `target_amount > 0`; `rate` zapisany na stałe (zmiana kursów NBP nie zmienia historii); `created_at`; UNIQUE (`user_id`, `idempotency_key`) |
 | `idempotency_keys` | (`user_id`, `key`) | `user_id → users.id`, `transaction_id → transactions.id` | `payload_hash` SHA-256; ważność 24 h |
 | `rate_tables` | `table_no` | — | `table_type IN ('A','C')`, `effective_date` |
 | `rates` | (`table_no`, `code`) | `table_no → rate_tables.table_no` | `bid`, `ask` dla tabeli C; `mid` dla tabeli A |
@@ -17,19 +17,32 @@
 Typy pieniężne: `NUMERIC` (nigdy `float`) — kwoty 2 miejsca po przecinku, kursy 4 miejsca (jak w NBP).
 Zaokrąglenie kwoty PLN: `ROUND_HALF_UP` do 0,01.
 
-## 2. Kontrakt REST API (skrót)
+## 2. Sposób wykorzystania kursów NBP
+
+| Operacja | Kurs | Źródło | Przeliczenie |
+|---|---|---|---|
+| Kupno (PLN → waluta) | sprzedaży `ask` | NBP tabela C | koszt PLN = kwota × ask, zaokr. 0,01 |
+| Sprzedaż (waluta → PLN) | kupna `bid` | NBP tabela C | wpływ PLN = kwota × bid, zaokr. 0,01 |
+| Podgląd kursów aktualnych/archiwalnych | `mid`, `bid`/`ask` | NBP tabela A i C | prezentacja |
+| Zasilenie konta | — | symulowany przelew | PLN, kurs 1,0000 |
+
+Zastosowany kurs, numer tabeli NBP, waluty, kwoty oraz data i czas są zapisywane razem z transakcją —
+późniejsza zmiana kursów nie zmienia danych historycznych. Saldo ustala wyłącznie serwer.
+
+## 2a. Kontrakt REST API (skrót)
 
 Pełny kontrakt: [`api/openapi.yaml`](../api/openapi.yaml). Bazowy URL: `https://<host>/api/v1`. Format JSON, UTF-8.
 Uwierzytelnianie: nagłówek `Authorization: Bearer <access JWT>` (ważność 15 min, refresh 7 dni).
 
 | Metoda | Ścieżka | Typ | Opis | Kody |
 |---|---|---|---|---|
-| POST | `/auth/register` | zapis | rejestracja + portfel 10 000 PLN | 201, 409, 422 |
+| POST | `/auth/register` | zapis | rejestracja + pusty portfel | 201, 409, 422 |
 | POST | `/auth/login` | — | logowanie, zwraca `access`, `refresh` | 200, 401 |
 | POST | `/auth/refresh` | — | nowy token dostępu | 200, 401 |
 | GET | `/rates` | odczyt | aktualna tabela C (bid/ask) | 200, 503 |
 | GET | `/rates/{code}/history?days=30` | odczyt | historia kursu (tabela A, mid) | 200, 404 |
 | GET | `/wallet` | odczyt | salda użytkownika | 200, 401 |
+| POST | `/wallet/deposits` | **zapis** | zasilenie konta symulowanym przelewem, **wymaga `Idempotency-Key`** | 201, 200 (replay), 422 |
 | POST | `/transactions` | **zapis** | kupno / sprzedaż, **wymaga `Idempotency-Key`** | 201, 200 (replay), 409, 422, 503 |
 | GET | `/transactions?page=1` | odczyt | historia transakcji | 200, 401 |
 | GET | `/transactions/by-key/{key}` | odczyt | wynik operacji po kluczu idempotencji | 200, 404 |
@@ -67,8 +80,9 @@ Odpowiedź przy pierwszym wykonaniu — `201 Created`:
 ```json
 {
   "transaction": {
-    "id": "c1e5...", "side": "BUY", "currency": "EUR", "amount": "100.00",
-    "rate": "4.3120", "plnAmount": "431.20", "rateTableNo": "238/C/NBP/2026",
+    "id": "c1e5...", "type": "BUY",
+    "sourceCurrency": "PLN", "targetCurrency": "EUR", "sourceAmount": "431.20", "targetAmount": "100.00",
+    "rate": "4.3120", "rateTableNo": "238/C/NBP/2026",
     "status": "COMPLETED", "createdAt": "2026-12-09T19:14:03Z"
   },
   "balances": [ { "currency": "PLN", "amount": "9568.80" }, { "currency": "EUR", "amount": "100.00" } ]
