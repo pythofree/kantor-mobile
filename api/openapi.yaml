@@ -14,7 +14,7 @@ security:
 paths:
   /auth/register:
     post:
-      summary: Rejestracja użytkownika (tworzy portfel 10 000 PLN)
+      summary: Rejestracja użytkownika (tworzy pusty portfel)
       security: []
       requestBody:
         required: true
@@ -101,6 +101,26 @@ paths:
                   balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
                   serverTime: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Error' }
+
+  /wallet/deposits:
+    post:
+      summary: Zasilenie konta symulowanym przelewem wirtualnym (PLN, idempotentne)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { type: string, pattern: '^\d+(\.\d{1,2})?$', example: '500.00', description: 'kwota PLN, 1–100000' }
+      responses:
+        '201': { description: Konto zasilone, content: { application/json: { schema: { $ref: '#/components/schemas/TradeResult' } } } }
+        '200': { description: Powtórzenie z tym samym kluczem — zapisany wynik, content: { application/json: { schema: { $ref: '#/components/schemas/TradeResult' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /transactions:
     get:
@@ -218,12 +238,13 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        side: { type: string, enum: [BUY, SELL] }
-        currency: { type: string }
-        amount: { type: string }
-        rate: { type: string }
-        plnAmount: { type: string }
-        rateTableNo: { type: string }
+        type: { type: string, enum: [BUY, SELL, DEPOSIT] }
+        sourceCurrency: { type: string, example: PLN }
+        targetCurrency: { type: string, example: EUR }
+        sourceAmount: { type: string, example: '431.20' }
+        targetAmount: { type: string, example: '100.00' }
+        rate: { type: string, example: '4.3120', description: kurs zapisany na stałe z transakcją }
+        rateTableNo: { type: string, nullable: true }
         status: { type: string, enum: [COMPLETED, REJECTED] }
         idempotencyKey: { type: string, format: uuid }
         createdAt: { type: string, format: date-time }
