@@ -30,6 +30,7 @@ classDiagram
   class TradeService {
     +quote(side, currency, amount) Quote
     +submit(order) TradeResult
+    +deposit(amountPln) TradeResult
     +resolveUnknown(key) TradeResult
   }
   class PendingOperationStore {
@@ -53,7 +54,7 @@ classDiagram
   }
   class PendingOperation {
     +idempotencyKey: string
-    +side: BUY|SELL
+    +type: BUY|SELL|DEPOSIT
     +currency: string
     +amount: decimal
     +rateTableNo: string

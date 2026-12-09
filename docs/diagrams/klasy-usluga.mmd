@@ -11,6 +11,7 @@ classDiagram
   }
   class WalletView {
     +retrieve(request) 200
+    +deposit(request) 201|200|422
   }
   class TransactionView {
     +create(request) 201|200|409|422|503
@@ -30,6 +31,7 @@ classDiagram
   }
   class TradeService {
     +execute(user, key, side, currency, amount, table_no) Transaction
+    +deposit(user, key, amount_pln) Transaction
     -check_idempotency(user, key, payload_hash)
     -lock_wallet(user)
     -apply_balances()
@@ -55,11 +57,12 @@ classDiagram
   class Transaction {
     +id: UUID
     +user: User
-    +side: BUY|SELL
-    +currency: str
-    +amount: Decimal
+    +type: BUY|SELL|DEPOSIT
+    +source_currency: str
+    +target_currency: str
+    +source_amount: Decimal
+    +target_amount: Decimal
     +rate: Decimal
-    +pln_amount: Decimal
     +status: COMPLETED|REJECTED
     +created_at: datetime
   }
@@ -75,6 +78,7 @@ classDiagram
   RatesView --> RateService
   RateService --> NbpClient
   WalletView --> Wallet
+  WalletView --> TradeService
   TransactionView --> TradeService
   TradeService --> RateService
   TradeService --> IdempotencyService

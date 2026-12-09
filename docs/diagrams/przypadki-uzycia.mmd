@@ -12,13 +12,15 @@ flowchart LR
     UC8(["UC8 Historia transakcji"])
     UC9(["UC9 Synchronizacja po odzyskaniu sieci"])
     UC10(["UC10 Sprawdzenie statusu<br/>operacji o nieznanym wyniku"])
+    UC11(["UC11 Zasilenie konta<br/>symulowanym przelewem"])
   end
-  U --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8
+  U --- UC1 & UC2 & UC11 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8
   UC3 --- N
   UC4 --- N
   UC6 -. "«include» wycena" .-> UC3
   UC7 -. "«include» wycena" .-> UC3
   UC10 -. "«extend» utrata odpowiedzi" .-> UC6
   UC10 -. "«extend» utrata odpowiedzi" .-> UC7
+  UC10 -. "«extend» utrata odpowiedzi" .-> UC11
   UC9 -. "«include»" .-> UC10
   UC9 -. "«include»" .-> UC5

@@ -26,15 +26,16 @@ erDiagram
   TRANSACTIONS {
     uuid id PK
     uuid user_id FK
-    varchar side "BUY / SELL"
-    char3 currency
-    numeric amount "18,2 > 0"
-    numeric rate "12,4"
-    numeric pln_amount "18,2"
-    varchar rate_table_no FK
+    varchar type "BUY / SELL / DEPOSIT"
+    char3 source_currency "waluta źródłowa"
+    char3 target_currency "waluta docelowa"
+    numeric source_amount "18,2 > 0"
+    numeric target_amount "18,2 > 0"
+    numeric rate "12,4 zapisany na stałe"
+    varchar rate_table_no FK "NULL dla DEPOSIT"
     varchar status "COMPLETED / REJECTED"
     uuid idempotency_key "UNIQUE z user_id"
-    timestamptz created_at
+    timestamptz created_at "data i czas"
   }
   IDEMPOTENCY_KEYS {
     uuid user_id PK,FK
