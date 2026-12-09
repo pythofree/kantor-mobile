@@ -1,0 +1,27 @@
+flowchart TB
+  subgraph DEV["Urządzenie mobilne"]
+    direction LR
+    APP["Aplikacja KantorMobile<br/>React Native / Expo"]
+    CACHE[("Cache lokalny<br/>SQLite: kursy, salda,<br/>historia, operacje UNKNOWN")]
+    NET["Monitor sieci<br/>NetInfo"]
+    APP <--> CACHE
+    NET --> APP
+  end
+  subgraph MOB["Segment sieci mobilnej"]
+    direction LR
+    RAN["Stacja bazowa<br/>LTE / 5G / Wi-Fi"]
+    CORE["Sieć rdzeniowa operatora<br/>P-GW / UPF, CGNAT"]
+    RAN --> CORE
+  end
+  subgraph SRV["Serwer"]
+    direction LR
+    API["Usługa KantorMobile API<br/>Django REST, JWT<br/>walidacja, idempotencja"]
+    DB[("PostgreSQL<br/>użytkownicy, portfele,<br/>transakcje, klucze")]
+    API <--> DB
+  end
+  subgraph EXT["Źródło zewnętrzne"]
+    NBP["API NBP<br/>api.nbp.pl<br/>tabela A i C"]
+  end
+  APP -- "HTTPS / JSON + JWT" --> RAN
+  CORE -- "Internet, TLS 1.3" --> API
+  API -- "HTTPS GET, cache ≤ 15 min" --> NBP

@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> DRAFT: użytkownik wypełnia formularz
+  DRAFT --> BLOCKED: brak sieci
+  BLOCKED --> DRAFT: sieć wróciła
+  DRAFT --> SENDING: potwierdzenie, nowy Idempotency-Key
+  SENDING --> CONFIRMED: 201 / 200 replay
+  SENDING --> REJECTED: 4xx (saldo, walidacja, RATE_CHANGED)
+  SENDING --> UNKNOWN: timeout, brak odpowiedzi, 5xx po wysłaniu
+  UNKNOWN --> CHECKING: sieć dostępna
+  CHECKING --> CONFIRMED: GET by-key → 200
+  CHECKING --> SENDING: GET by-key → 404, ponowienie z tym samym kluczem
+  CHECKING --> UNKNOWN: znów brak sieci
+  CONFIRMED --> [*]
+  REJECTED --> [*]

@@ -1,0 +1,29 @@
+sequenceDiagram
+  autonumber
+  participant UI as Ekran Kursy
+  participant RR as RatesRepository
+  participant LC as LocalCache
+  participant API as API Django
+  participant RS as RateService
+  participant NBP as API NBP
+  UI->>RR: getRates()
+  RR->>LC: get("rates")
+  LC-->>RR: dane z cache + fetchedAt
+  RR-->>UI: pokaż natychmiast (etykieta: aktualizacja HH:MM)
+  RR->>API: GET /api/v1/rates (timeout 10 s, retry ≤ 3)
+  API->>RS: current_table()
+  alt kopia serwera młodsza niż 15 min
+    RS-->>API: tabela z bazy
+  else kopia starsza
+    RS->>NBP: GET /exchangerates/tables/C
+    alt NBP odpowiada
+      NBP-->>RS: tabela C (no, effectiveDate, rates)
+      RS->>RS: zapis w bazie
+    else NBP niedostępne
+      RS-->>API: ostatnia kopia + flaga sourceStale
+    end
+  end
+  API-->>RR: 200 {tableNo, effectiveDate, fetchedAt, rates, sourceStale}
+  RR->>LC: put("rates", dane, teraz)
+  RR-->>UI: odśwież widok
+  Note over RR,UI: Przy błędzie sieci po 3 próbach — zostają dane z cache<br/>z etykietą „offline” i transakcje są zablokowane

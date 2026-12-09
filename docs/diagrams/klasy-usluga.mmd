@@ -1,0 +1,87 @@
+classDiagram
+  direction LR
+  class AuthView {
+    +register(request) 201|409|422
+    +login(request) 200|401
+    +refresh(request) 200|401
+  }
+  class RatesView {
+    +list(request) 200|503
+    +history(request, code) 200|404
+  }
+  class WalletView {
+    +retrieve(request) 200
+  }
+  class TransactionView {
+    +create(request) 201|200|409|422|503
+    +list(request) 200
+    +by_key(request, key) 200|404
+  }
+  class NbpClient {
+    -base_url: str
+    -timeout_s: float
+    +fetch_table_c() RateTable
+    +fetch_history(code, days) list
+  }
+  class RateService {
+    +current_table() RateTable
+    +get_rate(code) Rate
+    -refresh_if_older_than(minutes)
+  }
+  class TradeService {
+    +execute(user, key, side, currency, amount, table_no) Transaction
+    -check_idempotency(user, key, payload_hash)
+    -lock_wallet(user)
+    -apply_balances()
+  }
+  class IdempotencyService {
+    +find(user, key) IdempotencyRecord
+    +store(user, key, payload_hash, response)
+  }
+  class User {
+    +id: UUID
+    +email: str
+    +password_hash: str
+  }
+  class Wallet {
+    +id: UUID
+    +user: User
+  }
+  class Balance {
+    +wallet: Wallet
+    +currency: str
+    +amount: Decimal
+  }
+  class Transaction {
+    +id: UUID
+    +user: User
+    +side: BUY|SELL
+    +currency: str
+    +amount: Decimal
+    +rate: Decimal
+    +pln_amount: Decimal
+    +status: COMPLETED|REJECTED
+    +created_at: datetime
+  }
+  class IdempotencyRecord {
+    +key: UUID
+    +user: User
+    +payload_hash: str
+    +transaction: Transaction
+    +response_code: int
+    +response_body: json
+  }
+  AuthView --> User
+  RatesView --> RateService
+  RateService --> NbpClient
+  WalletView --> Wallet
+  TransactionView --> TradeService
+  TradeService --> RateService
+  TradeService --> IdempotencyService
+  TradeService --> Wallet
+  TradeService --> Transaction
+  IdempotencyService --> IdempotencyRecord
+  User "1" -- "1" Wallet
+  Wallet "1" *-- "1..*" Balance
+  User "1" -- "0..*" Transaction
+  IdempotencyRecord "0..1" -- "1" Transaction

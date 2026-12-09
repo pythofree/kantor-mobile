@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  actor U as Użytkownik
+  participant A as Aplikacja mobilna
+  participant R as Sieć mobilna (RAN + rdzeń)
+  participant S as API Django
+  participant D as PostgreSQL
+  U->>A: "Kup 100 EUR" (potwierdzenie)
+  A->>A: Idempotency-Key = UUID, zapis lokalny PENDING
+  A->>R: POST /api/v1/transactions (JWT, klucz)
+  R->>S: żądanie HTTPS
+  S->>D: BEGIN, SELECT ... FOR UPDATE (portfel)
+  S->>D: UPDATE salda, INSERT transakcja + klucz
+  S->>D: COMMIT
+  S-->>R: 201 Created {transactionId, balances}
+  alt odpowiedź dociera
+    R-->>A: 201 Created
+    A->>U: "Transakcja zrealizowana" + saldo z serwera
+  else odpowiedź utracona (handover, timeout)
+    R--xA: brak odpowiedzi
+    A->>U: "Status nieznany — sprawdzamy…"
+    A->>S: po reconnect: POST z tym samym kluczem
+    S-->>A: 200 + zapisany wynik (Idempotent-Replayed: true)
+    A->>U: "Transakcja zrealizowana" (bez drugiego kupna)
+  end

@@ -1,0 +1,24 @@
+flowchart LR
+  U(("Użytkownik"))
+  N(("API NBP<br/>system zewn."))
+  subgraph SYS["System KantorMobile"]
+    UC1(["UC1 Rejestracja"])
+    UC2(["UC2 Logowanie / wylogowanie"])
+    UC3(["UC3 Przeglądanie kursów"])
+    UC4(["UC4 Historia kursu waluty"])
+    UC5(["UC5 Podgląd salda portfela"])
+    UC6(["UC6 Kupno waluty"])
+    UC7(["UC7 Sprzedaż waluty"])
+    UC8(["UC8 Historia transakcji"])
+    UC9(["UC9 Synchronizacja po odzyskaniu sieci"])
+    UC10(["UC10 Sprawdzenie statusu<br/>operacji o nieznanym wyniku"])
+  end
+  U --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8
+  UC3 --- N
+  UC4 --- N
+  UC6 -. "«include» wycena" .-> UC3
+  UC7 -. "«include» wycena" .-> UC3
+  UC10 -. "«extend» utrata odpowiedzi" .-> UC6
+  UC10 -. "«extend» utrata odpowiedzi" .-> UC7
+  UC9 -. "«include»" .-> UC10
+  UC9 -. "«include»" .-> UC5

@@ -1,0 +1,63 @@
+erDiagram
+  USERS ||--|| WALLETS : posiada
+  WALLETS ||--|{ BALANCES : zawiera
+  USERS ||--o{ TRANSACTIONS : wykonuje
+  USERS ||--o{ IDEMPOTENCY_KEYS : wysyla
+  IDEMPOTENCY_KEYS |o--o| TRANSACTIONS : wskazuje
+  RATE_TABLES ||--|{ RATES : zawiera
+  RATE_TABLES ||--o{ TRANSACTIONS : "wycenia"
+  USERS {
+    uuid id PK
+    varchar email UK "unikalny, max 254"
+    varchar password_hash
+    timestamptz created_at
+  }
+  WALLETS {
+    uuid id PK
+    uuid user_id FK,UK
+    timestamptz updated_at
+  }
+  BALANCES {
+    uuid wallet_id PK,FK
+    char3 currency PK "ISO 4217"
+    numeric amount "18,2 CHECK >= 0"
+    int version "licznik zmian"
+  }
+  TRANSACTIONS {
+    uuid id PK
+    uuid user_id FK
+    varchar side "BUY / SELL"
+    char3 currency
+    numeric amount "18,2 > 0"
+    numeric rate "12,4"
+    numeric pln_amount "18,2"
+    varchar rate_table_no FK
+    varchar status "COMPLETED / REJECTED"
+    uuid idempotency_key "UNIQUE z user_id"
+    timestamptz created_at
+  }
+  IDEMPOTENCY_KEYS {
+    uuid user_id PK,FK
+    uuid key PK
+    char64 payload_hash "SHA-256 treści"
+    uuid transaction_id FK "nullable"
+    int response_code
+    jsonb response_body
+    timestamptz created_at
+    timestamptz expires_at "+24 h"
+  }
+  RATE_TABLES {
+    varchar table_no PK "np. 238/C/NBP/2026"
+    char1 table_type "A / C"
+    date effective_date
+    date trading_date
+    timestamptz fetched_at
+  }
+  RATES {
+    varchar table_no PK,FK
+    char3 code PK
+    varchar currency_name
+    numeric bid "12,4, tylko C"
+    numeric ask "12,4, tylko C"
+    numeric mid "12,4, tylko A"
+  }

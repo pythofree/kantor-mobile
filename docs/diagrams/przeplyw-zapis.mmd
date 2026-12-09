@@ -1,0 +1,33 @@
+sequenceDiagram
+  autonumber
+  participant UI as Ekran Kupno
+  participant TS as TradeService (mobile)
+  participant PS as PendingOperationStore
+  participant API as TransactionView
+  participant SVC as TradeService (serwer)
+  participant DB as PostgreSQL
+  UI->>TS: submit(BUY, EUR, 100, tableNo)
+  TS->>TS: isOnline? nie → blokada (S02)
+  TS->>PS: savePending(key=UUID, SENDING)
+  TS->>API: POST /transactions + Idempotency-Key (timeout 15 s)
+  API->>SVC: execute(...)
+  SVC->>DB: BEGIN
+  SVC->>DB: SELECT idempotency WHERE user, key
+  alt klucz istnieje
+    SVC-->>API: zapisany wynik (replay)
+  else nowy klucz
+    SVC->>DB: SELECT balances ... FOR UPDATE
+    SVC->>SVC: walidacja: tabela, saldo ≥ koszt
+    SVC->>DB: UPDATE balances, INSERT transaction, INSERT idempotency
+    SVC->>DB: COMMIT
+  end
+  Note over SVC,DB: KOMPONENT ROZSTRZYGAJĄCY:<br/>COMMIT w PostgreSQL = jedyny wynik autorytatywny
+  API-->>TS: 201 {transaction, balances}
+  alt odpowiedź dotarła
+    TS->>PS: markResolved(CONFIRMED)
+    TS-->>UI: sukces + saldo z serwera
+  else timeout / zerwane połączenie
+    TS->>PS: markUnknown(key)
+    TS-->>UI: "Status nieznany — sprawdzamy…"
+    Note over TS,API: po reconnect: GET /transactions/by-key/{key}<br/>200 → CONFIRMED, 404 → ponowienie z tym samym kluczem
+  end

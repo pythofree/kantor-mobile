@@ -1,0 +1,83 @@
+classDiagram
+  direction LR
+  class ApiClient {
+    -baseUrl: string
+    -timeoutMs: number
+    +get(path, opts) Promise~Response~
+    +post(path, body, idempotencyKey) Promise~Response~
+    -withRetry(fn, maxAttempts) Promise
+    -refreshTokenIfNeeded() Promise
+  }
+  class AuthService {
+    +register(email, password)
+    +login(email, password) Tokens
+    +logout()
+  }
+  class TokenStore {
+    +getAccess() string
+    +getRefresh() string
+    +save(tokens)
+    +clear()
+  }
+  class RatesRepository {
+    +getRates() CachedData~Rate[]~
+    +getHistory(code, days) CachedData~RatePoint[]~
+  }
+  class WalletRepository {
+    +getWallet() CachedData~Balance[]~
+    +getTransactions() CachedData~Transaction[]~
+  }
+  class TradeService {
+    +quote(side, currency, amount) Quote
+    +submit(order) TradeResult
+    +resolveUnknown(key) TradeResult
+  }
+  class PendingOperationStore {
+    +savePending(op)
+    +markUnknown(key)
+    +markResolved(key, result)
+    +listUnknown() PendingOperation[]
+  }
+  class LocalCache {
+    +put(key, data, fetchedAt)
+    +get(key) CachedData
+  }
+  class NetworkMonitor {
+    +isOnline() boolean
+    +onReconnect(callback)
+  }
+  class SyncManager {
+    +syncAll()
+    -resolvePending()
+    -refreshAuthoritativeState()
+  }
+  class PendingOperation {
+    +idempotencyKey: string
+    +side: BUY|SELL
+    +currency: string
+    +amount: decimal
+    +rateTableNo: string
+    +status: SENDING|UNKNOWN|CONFIRMED|REJECTED
+    +createdAt: datetime
+  }
+  class CachedData~T~ {
+    +data: T
+    +fetchedAt: datetime
+    +isStale: boolean
+    +source: NETWORK|CACHE
+  }
+  AuthService --> ApiClient
+  AuthService --> TokenStore
+  ApiClient --> TokenStore
+  RatesRepository --> ApiClient
+  RatesRepository --> LocalCache
+  WalletRepository --> ApiClient
+  WalletRepository --> LocalCache
+  TradeService --> ApiClient
+  TradeService --> PendingOperationStore
+  TradeService --> NetworkMonitor
+  PendingOperationStore o-- PendingOperation
+  SyncManager --> NetworkMonitor
+  SyncManager --> TradeService
+  SyncManager --> RatesRepository
+  SyncManager --> WalletRepository
