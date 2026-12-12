@@ -20,7 +20,8 @@ Komunikuj się z użytkownikiem (Andrei Maretski) **po rosyjsku**. Kod, komentar
 ## Status
 - **M1 oddane** w Moodle 9.12.2026 (raport PDF + źródła diagramów). Brakuje w raporcie sekcji o użyciu AI — dodać w raporcie końcowym.
 - Dokumentacja projektu: `docs/01-architektura.md` … `docs/04-erd-api.md`, diagramy Mermaid `docs/diagrams/*.mmd`, kontrakt `api/openapi.yaml` (źródło prawdy dla API).
-- `backend/` i `mobile/` — jeszcze puste.
+- **Backend (tydzień 1) gotowy** (12.12.2026): wszystkie endpointy z `openapi.yaml`, 70 testów pytest (w tym równoległe) — opis i odstępstwa od ERD w `backend/README.md`. Postgres w compose na porcie **5433** (lokalnie na 5432 działa inny PostgreSQL). Python 3.12 przez `uv`.
+- `mobile/` — jeszcze puste.
 
 ## Stos
 - Backend: Python 3.12, Django 5, Django REST Framework, SimpleJWT, PostgreSQL 16 (docker compose), pytest.

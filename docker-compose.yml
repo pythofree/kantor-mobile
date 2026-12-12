@@ -1,0 +1,22 @@
+# Baza danych dla środowiska deweloperskiego.
+# Uruchomienie: docker compose up -d   (wartości z pliku .env, domyślne poniżej)
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kantor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kantor}
+      POSTGRES_DB: ${POSTGRES_DB:-kantor}
+    ports:
+      # 5433 na hoście, aby nie kolidować z lokalnie zainstalowanym PostgreSQL
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kantor}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

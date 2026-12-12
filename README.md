@@ -73,8 +73,10 @@ Jeśli do zespołu dołączą kolejne osoby, role zostaną rozdzielone, a tabela
 
 ## Uruchomienie
 
-Instrukcja uruchomienia backendu i aplikacji zostanie dodana w Lab 05–06.
 Konfiguracja: skopiuj `.env.example` do `.env` i uzupełnij wartości. **Plik `.env` nie trafia do repozytorium.**
+
+- Backend (Django + PostgreSQL w `docker compose`): [backend/README.md](backend/README.md)
+- Aplikacja mobilna: instrukcja zostanie dodana w Lab 06.
 
 ## Dokumentacja M1
 
