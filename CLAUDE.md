@@ -21,7 +21,7 @@ Komunikuj się z użytkownikiem (Andrei Maretski) **po rosyjsku**. Kod, komentar
 - **M1 oddane** w Moodle 9.12.2026 (raport PDF + źródła diagramów). Brakuje w raporcie sekcji o użyciu AI — dodać w raporcie końcowym.
 - Dokumentacja projektu: `docs/01-architektura.md` … `docs/04-erd-api.md`, diagramy Mermaid `docs/diagrams/*.mmd`, kontrakt `api/openapi.yaml` (źródło prawdy dla API).
 - **Backend (tydzień 1) gotowy** (12.12.2026): wszystkie endpointy z `openapi.yaml`, 70 testów pytest (w tym równoległe) — opis i odstępstwa od ERD w `backend/README.md`. Postgres w compose na porcie **5433** (lokalnie na 5432 działa inny PostgreSQL). Python 3.12 przez `uv`.
-- `mobile/` — jeszcze puste.
+- **Aplikacja Expo (tydzień 2) — szkielet gotowy** (15.12.2026): Expo SDK 58 + Expo Router, wszystkie ekrany M2, `ApiClient` (timeouty, retry odczytów, refresh JWT), `useOperation` (stany + Idempotency-Key), kwoty na BigInt — opis w `mobile/README.md`. Port 8000 lokalnie zajęty przez inny projekt → backend na 8001, adres w `mobile/.env`.
 
 ## Stos
 - Backend: Python 3.12, Django 5, Django REST Framework, SimpleJWT, PostgreSQL 16 (docker compose), pytest.
